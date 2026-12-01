@@ -1,10 +1,29 @@
-"""Web app: FastAPI SPA for the Airgap Assistant. Loopback only."""
+"""Web app: FastAPI SPA for the Airgap Assistant.
+
+Multi-user: every browser gets its own session cookie and its own data
+directory under <data_dir>/sessions/<id>/. One visitor can never see,
+search or clear another visitor's documents.
+"""
 from __future__ import annotations
 
-from fastapi import FastAPI, UploadFile
+import re
+import secrets
+from pathlib import Path
+
+from fastapi import FastAPI, Request, Response, UploadFile
 from fastapi.responses import HTMLResponse
 
 from .chat import Assistant
+
+SESSION_COOKIE = "airgap_session"
+
+
+def _session_id(request: Request, response: Response) -> str:
+    sid = request.cookies.get(SESSION_COOKIE, "")
+    if not re.fullmatch(r"[0-9a-f]{32}", sid or ""):
+        sid = secrets.token_hex(16)
+        response.set_cookie(SESSION_COOKIE, sid, httponly=True, samesite="lax")
+    return sid
 
 PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <title>Airgap Assistant</title><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -39,11 +58,11 @@ button{padding:.7rem 1.4rem;border:0;border-radius:10px;background:var(--accent)
 <div class="layout">
 <aside>
   <div class="logo">Airgap<span>Assistant</span></div>
-  <div class="tag">Your business brain, on your machine</div>
+  <div class="tag">Private answers from your documents</div>
   <label>Documents</label>
   <div id="docs"></div>
   <div class="up"><input type="file" id="file">
-  <div style="font-size:.72rem;color:var(--dim);margin-top:.4rem">.txt / .md only, max 2 MB. Documents are stored only on this machine.</div>
+  <div style="font-size:.72rem;color:var(--dim);margin-top:.4rem">.txt / .md only, max 2 MB. Documents stay on the machine running this app, in your own private session - never uploaded anywhere else.</div>
   <button id="clearbtn" style="margin-top:.6rem;font-size:.72rem;padding:.35rem .7rem;background:none;border:1px solid var(--line);color:var(--dim);border-radius:8px;cursor:pointer">Clear all data</button></div>
   <div class="offline">100% offline<br><span style="font-weight:400">The air-gap guard blocks every outbound connection while the assistant works. Audit log is local.</span></div>
 </aside>
@@ -96,21 +115,32 @@ if(new URLSearchParams(location.search).get('demo')){
 
 def make_app(data_dir: str) -> FastAPI:
     app = FastAPI(title="Airgap Assistant")
-    assistant = Assistant(data_dir)
+    base = Path(data_dir)
+    assistants: dict[str, Assistant] = {}
+
+    def assistant_for(request: Request, response: Response) -> Assistant:
+        sid = _session_id(request, response)
+        if sid not in assistants:
+            d = base / "sessions" / sid
+            d.mkdir(parents=True, exist_ok=True)
+            assistants[sid] = Assistant(d)
+        return assistants[sid]
 
     @app.get("/", response_class=HTMLResponse)
-    def index() -> str:
+    def index(request: Request, response: Response) -> str:
+        _session_id(request, response)
         return PAGE
 
     @app.post("/api/ask")
-    def ask(payload: dict) -> dict:
-        return assistant.ask(payload.get("question", ""))
+    def ask(payload: dict, request: Request, response: Response) -> dict:
+        return assistant_for(request, response).ask(payload.get("question", ""))
 
     ALLOWED = {".txt", ".md", ".markdown"}
     MAX_BYTES = 2 * 1024 * 1024
 
     @app.post("/api/ingest")
-    async def ingest(file: UploadFile):
+    async def ingest(file: UploadFile, request: Request, response: Response):
+        assistant = assistant_for(request, response)
         from fastapi.responses import JSONResponse
         name = file.filename or "upload"
         ext = "." + name.rsplit(".", 1)[-1].lower() if "." in name else ""
@@ -127,9 +157,10 @@ def make_app(data_dir: str) -> FastAPI:
         return {"passages": n}
 
     @app.post("/api/clear")
-    def clear() -> dict:
-        """Delete every document, the audit log and the guard log. Irreversible."""
+    def clear(request: Request, response: Response) -> dict:
+        """Delete this session's documents, audit log and guard log. Irreversible."""
         import os
+        assistant = assistant_for(request, response)
         removed = 0
         for fname in ("index.json", "audit.db", "guard.log"):
             path = assistant.data_dir / fname
@@ -141,12 +172,12 @@ def make_app(data_dir: str) -> FastAPI:
         return {"cleared": removed}
 
     @app.get("/api/stats")
-    def stats() -> dict:
-        return assistant.store.stats()
+    def stats(request: Request, response: Response) -> dict:
+        return assistant_for(request, response).store.stats()
 
     @app.get("/api/audit")
-    def audit() -> list[dict]:
-        return assistant.audit_log()
+    def audit(request: Request, response: Response) -> list[dict]:
+        return assistant_for(request, response).audit_log()
 
     return app
 
