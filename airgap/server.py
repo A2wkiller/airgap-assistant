@@ -42,7 +42,9 @@ button{padding:.7rem 1.4rem;border:0;border-radius:10px;background:var(--accent)
   <div class="tag">Your business brain, on your machine</div>
   <label>Documents</label>
   <div id="docs"></div>
-  <div class="up"><input type="file" id="file"></div>
+  <div class="up"><input type="file" id="file">
+  <div style="font-size:.72rem;color:var(--dim);margin-top:.4rem">.txt / .md only, max 2 MB. Documents are stored only on this machine.</div>
+  <button id="clearbtn" style="margin-top:.6rem;font-size:.72rem;padding:.35rem .7rem;background:none;border:1px solid var(--line);color:var(--dim);border-radius:8px;cursor:pointer">Clear all data</button></div>
   <div class="offline">100% offline<br><span style="font-weight:400">The air-gap guard blocks every outbound connection while the assistant works. Audit log is local.</span></div>
 </aside>
 <main>
@@ -73,8 +75,16 @@ $('#f').onsubmit = async e => {
 $('#file').onchange = async e => {
   const f = e.target.files[0]; if(!f) return;
   const fd = new FormData(); fd.append('file', f);
-  const j = await (await fetch('/api/ingest', {method:'POST', body: fd})).json();
+  const r = await fetch('/api/ingest', {method:'POST', body: fd});
+  const j = await r.json();
+  if(!r.ok){ add('a', 'Could not add "' + f.name + '": ' + (j.detail || 'error'), [], null); return; }
   add('a', 'Learned "' + f.name + '" (' + j.passages + ' passages).', [], null);
+  refreshDocs();
+};
+$('#clearbtn').onclick = async () => {
+  if(!confirm('Delete all documents and the audit log from this machine?')) return;
+  await fetch('/api/clear', {method:'POST'});
+  add('a', 'All local data deleted.', [], null);
   refreshDocs();
 };
 refreshDocs();
@@ -96,11 +106,39 @@ def make_app(data_dir: str) -> FastAPI:
     def ask(payload: dict) -> dict:
         return assistant.ask(payload.get("question", ""))
 
+    ALLOWED = {".txt", ".md", ".markdown"}
+    MAX_BYTES = 2 * 1024 * 1024
+
     @app.post("/api/ingest")
-    async def ingest(file: UploadFile) -> dict:
-        text = (await file.read()).decode("utf-8")
-        n = assistant.store.ingest_text(file.filename or "upload", text)
+    async def ingest(file: UploadFile):
+        from fastapi.responses import JSONResponse
+        name = file.filename or "upload"
+        ext = "." + name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        if ext not in ALLOWED:
+            return JSONResponse({"detail": f"unsupported file type {ext or '(none)'}: upload .txt or .md"}, status_code=400)
+        raw = await file.read()
+        if len(raw) > MAX_BYTES:
+            return JSONResponse({"detail": f"file too large ({len(raw)//1024} KB, max 2048 KB)"}, status_code=400)
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            return JSONResponse({"detail": "file is not valid UTF-8 text"}, status_code=400)
+        n = assistant.store.ingest_text(name, text)
         return {"passages": n}
+
+    @app.post("/api/clear")
+    def clear() -> dict:
+        """Delete every document, the audit log and the guard log. Irreversible."""
+        import os
+        removed = 0
+        for fname in ("index.json", "audit.db", "guard.log"):
+            path = assistant.data_dir / fname
+            if path.exists():
+                os.remove(path)
+                removed += 1
+        assistant.store.docs = []
+        assistant.store._rebuild()
+        return {"cleared": removed}
 
     @app.get("/api/stats")
     def stats() -> dict:
