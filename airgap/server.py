@@ -37,23 +37,24 @@ aside{width:250px;background:var(--panel2);border-right:1px solid var(--line);pa
 .logo{font-weight:800;font-size:1.05rem}.logo span{color:var(--accent)}
 .tag{color:var(--dim);font-size:.75rem;margin:.2rem 0 1.4rem}
 label{display:block;font-size:.72rem;color:var(--dim);margin:1rem 0 .35rem;text-transform:uppercase;letter-spacing:.5px}
-.doc{font-size:.83rem;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.45rem .6rem;margin-bottom:.35rem;word-break:break-all}
+.doc{font-size:.83rem;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:.45rem .6rem;margin-bottom:.35rem;word-break:break-all}
 .up{margin-top:.4rem}
 .up input{font-size:.75rem;color:var(--dim);width:100%}
 .offline{margin-top:auto;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4);color:var(--good);
-border-radius:10px;padding:.6rem .8rem;font-size:.78rem;font-weight:600;line-height:1.4}
+border-radius:4px;padding:.6rem .8rem;font-size:.78rem;font-weight:600;line-height:1.4}
 main{flex:1;display:flex;flex-direction:column;max-width:860px;padding:1.4rem 2rem}
 h1{font-size:1.25rem;margin:.1rem 0 1rem}
-#chat{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1.1rem;overflow-y:auto;min-height:420px;max-height:62vh}
-.msg{margin:.55rem 0;padding:.65rem .95rem;border-radius:12px;max-width:88%;white-space:pre-wrap;font-size:.92rem;line-height:1.45}
+#chat{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:1.1rem;overflow-y:auto;min-height:420px;max-height:62vh}
+.msg{margin:.55rem 0;padding:.65rem .95rem;border-radius:4px;max-width:88%;white-space:pre-wrap;font-size:.92rem;line-height:1.45}
 .q{background:#1e3a5f;margin-left:auto;border:1px solid #2b4d77}
 .a{background:var(--panel2);border:1px solid var(--line)}
-.src{display:inline-block;font-size:.7rem;color:var(--accent);background:rgba(14,165,233,.12);border-radius:999px;padding:.15rem .55rem;margin:.4rem .25rem 0 0}
+.src{display:inline-block;font-size:.7rem;color:var(--accent);background:rgba(14,165,233,.12);border-radius:4px;padding:.15rem .55rem;margin:.4rem .25rem 0 0}
 .meta{font-size:.68rem;color:var(--dim);margin-top:.35rem}
 form{display:flex;gap:.5rem;margin-top:.9rem}
-input[type=text]{flex:1;padding:.7rem .9rem;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--txt);font-size:.95rem}
-button{padding:.7rem 1.4rem;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:.95rem;font-weight:600;cursor:pointer}
+input[type=text]{flex:1;padding:.7rem .9rem;border:1px solid var(--line);border-radius:4px;background:var(--panel2);color:var(--txt);font-size:.95rem}
+button{padding:.7rem 1.4rem;border:0;border-radius:4px;background:var(--accent);color:#fff;font-size:.95rem;font-weight:600;cursor:pointer}
 .hint{color:var(--dim);font-size:.8rem;text-align:center;margin-top:2.5rem;line-height:1.7}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 </style></head><body>
 <div class="layout">
 <aside>
@@ -63,7 +64,7 @@ button{padding:.7rem 1.4rem;border:0;border-radius:10px;background:var(--accent)
   <div id="docs"></div>
   <div class="up"><input type="file" id="file">
   <div style="font-size:.72rem;color:var(--dim);margin-top:.4rem">.txt / .md only, max 2 MB. Documents stay on the machine running this app, in your own private session - never uploaded anywhere else.</div>
-  <button id="clearbtn" style="margin-top:.6rem;font-size:.72rem;padding:.35rem .7rem;background:none;border:1px solid var(--line);color:var(--dim);border-radius:8px;cursor:pointer">Clear all data</button></div>
+  <button id="clearbtn" style="margin-top:.6rem;font-size:.72rem;padding:.35rem .7rem;background:none;border:1px solid var(--line);color:var(--dim);border-radius:3px;cursor:pointer">Clear all data</button></div>
   <div class="offline">100% offline<br><span style="font-weight:400">The air-gap guard blocks every outbound connection while the assistant works. Audit log is local.</span></div>
 </aside>
 <main>
