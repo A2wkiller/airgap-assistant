@@ -1,4 +1,4 @@
-"""Web UI: a chat page, document upload, sources and audit. Loopback only."""
+"""Web app: FastAPI SPA for the Airgap Assistant. Loopback only."""
 from __future__ import annotations
 
 from fastapi import FastAPI, UploadFile
@@ -6,51 +6,81 @@ from fastapi.responses import HTMLResponse
 
 from .chat import Assistant
 
-PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Airgap Assistant</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Airgap Assistant</title><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
- body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f3f4f6}
- header{background:#111827;color:#fff;padding:.8rem 1.2rem;display:flex;justify-content:space-between;align-items:center}
- .badge{background:#16a34a;color:#fff;border-radius:999px;padding:.2rem .7rem;font-size:.8rem;font-weight:600}
- main{max-width:760px;margin:1.5rem auto;padding:0 1rem}
- #chat{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:1rem;min-height:300px}
- .msg{margin:.6rem 0;padding:.6rem .9rem;border-radius:10px;max-width:90%;white-space:pre-wrap}
- .q{background:#dbeafe;margin-left:auto}
- .a{background:#f9fafb;border:1px solid #e5e7eb}
- .src{font-size:.75rem;color:#6b7280;margin-top:.3rem}
- form{display:flex;gap:.5rem;margin-top:.8rem}
- input[type=text]{flex:1;padding:.6rem;border:1px solid #d1d5db;border-radius:8px;font-size:1rem}
- button{padding:.6rem 1rem;border:0;border-radius:8px;background:#111827;color:#fff;font-size:1rem;cursor:pointer}
- #upload{margin-top:1rem;font-size:.9rem;color:#374151}
+:root{--bg:#0b1120;--panel:#131c33;--panel2:#0f1729;--line:#24304d;--txt:#e5e9f2;--dim:#8b96b0;
+--accent:#0ea5e9;--good:#22c55e}
+*{box-sizing:border-box}
+body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+.layout{display:flex;min-height:100vh}
+aside{width:250px;background:var(--panel2);border-right:1px solid var(--line);padding:1.2rem 1rem;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
+.logo{font-weight:800;font-size:1.05rem}.logo span{color:var(--accent)}
+.tag{color:var(--dim);font-size:.75rem;margin:.2rem 0 1.4rem}
+label{display:block;font-size:.72rem;color:var(--dim);margin:1rem 0 .35rem;text-transform:uppercase;letter-spacing:.5px}
+.doc{font-size:.83rem;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.45rem .6rem;margin-bottom:.35rem;word-break:break-all}
+.up{margin-top:.4rem}
+.up input{font-size:.75rem;color:var(--dim);width:100%}
+.offline{margin-top:auto;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4);color:var(--good);
+border-radius:10px;padding:.6rem .8rem;font-size:.78rem;font-weight:600;line-height:1.4}
+main{flex:1;display:flex;flex-direction:column;max-width:860px;padding:1.4rem 2rem}
+h1{font-size:1.25rem;margin:.1rem 0 1rem}
+#chat{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1.1rem;overflow-y:auto;min-height:420px;max-height:62vh}
+.msg{margin:.55rem 0;padding:.65rem .95rem;border-radius:12px;max-width:88%;white-space:pre-wrap;font-size:.92rem;line-height:1.45}
+.q{background:#1e3a5f;margin-left:auto;border:1px solid #2b4d77}
+.a{background:var(--panel2);border:1px solid var(--line)}
+.src{display:inline-block;font-size:.7rem;color:var(--accent);background:rgba(14,165,233,.12);border-radius:999px;padding:.15rem .55rem;margin:.4rem .25rem 0 0}
+.meta{font-size:.68rem;color:var(--dim);margin-top:.35rem}
+form{display:flex;gap:.5rem;margin-top:.9rem}
+input[type=text]{flex:1;padding:.7rem .9rem;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--txt);font-size:.95rem}
+button{padding:.7rem 1.4rem;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:.95rem;font-weight:600;cursor:pointer}
+.hint{color:var(--dim);font-size:.8rem;text-align:center;margin-top:2.5rem;line-height:1.7}
 </style></head><body>
-<header><b>Airgap Assistant</b><span class="badge">100% offline - no data leaves this machine</span></header>
+<div class="layout">
+<aside>
+  <div class="logo">Airgap<span>Assistant</span></div>
+  <div class="tag">Your business brain, on your machine</div>
+  <label>Documents</label>
+  <div id="docs"></div>
+  <div class="up"><input type="file" id="file"></div>
+  <div class="offline">100% offline<br><span style="font-weight:400">The air-gap guard blocks every outbound connection while the assistant works. Audit log is local.</span></div>
+</aside>
 <main>
- <div id="chat"></div>
- <form id="f"><input type="text" id="q" placeholder="Ask about your business documents..." autofocus><button>Ask</button></form>
- <div id="upload">Add a document: <input type="file" id="file"></div>
-</main>
+  <h1>Ask your documents</h1>
+  <div id="chat"><div class="hint" id="hint">Ask anything about the documents on the left.<br>Answers cite the exact file they came from.</div></div>
+  <form id="f"><input type="text" id="q" placeholder="e.g. how many days to return a product?" autofocus><button>Ask</button></form>
+</main></div>
 <script>
-const chat = document.getElementById('chat');
-function add(cls, text, src){
-  const d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text;
-  if(src){ const s = document.createElement('div'); s.className='src'; s.textContent = src; d.appendChild(s); }
-  chat.appendChild(d); d.scrollIntoView();
+const $ = s => document.querySelector(s);
+async function refreshDocs(){
+  const s = await (await fetch('/api/stats')).json();
+  $('#docs').innerHTML = s.sources.map(x=>`<div class="doc">${x}</div>`).join('') || '<div class="doc" style="color:var(--dim)">No documents yet</div>';
 }
-document.getElementById('f').onsubmit = async (e) => {
+function add(cls, text, sources, meta){
+  $('#hint') && $('#hint').remove();
+  const d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text;
+  if(sources && sources.length) sources.forEach(s=>{ const b=document.createElement('span'); b.className='src'; b.textContent=s; d.appendChild(b); });
+  if(meta){ const m=document.createElement('div'); m.className='meta'; m.textContent=meta; d.appendChild(m); }
+  $('#chat').appendChild(d); d.scrollIntoView();
+}
+$('#f').onsubmit = async e => {
   e.preventDefault();
-  const q = document.getElementById('q'); const text = q.value.trim(); if(!text) return;
+  const q = $('#q'); const text = q.value.trim(); if(!text) return;
   add('q', text); q.value = '';
-  const r = await fetch('/api/ask', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({question: text})});
-  const j = await r.json();
-  add('a', j.answer, 'sources: ' + (j.sources.join(', ') || 'none') + ' | backend: ' + j.backend);
+  const j = await (await fetch('/api/ask', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({question: text})})).json();
+  add('a', j.answer, j.sources, 'backend: ' + j.backend + ' - offline: ' + j.offline);
 };
-document.getElementById('file').onchange = async (e) => {
+$('#file').onchange = async e => {
   const f = e.target.files[0]; if(!f) return;
   const fd = new FormData(); fd.append('file', f);
-  const r = await fetch('/api/ingest', {method:'POST', body: fd});
-  const j = await r.json();
-  add('a', 'Added "' + f.name + '": ' + j.passages + ' passages learned.');
+  const j = await (await fetch('/api/ingest', {method:'POST', body: fd})).json();
+  add('a', 'Learned "' + f.name + '" (' + j.passages + ' passages).', [], null);
+  refreshDocs();
 };
+refreshDocs();
+if(new URLSearchParams(location.search).get('demo')){
+  setTimeout(()=>{ $('#q').value = 'how many days do I have to return a product?'; $('#f').requestSubmit(); }, 300);
+}
 </script></body></html>"""
 
 
@@ -81,3 +111,9 @@ def make_app(data_dir: str) -> FastAPI:
         return assistant.audit_log()
 
     return app
+
+
+import os
+from pathlib import Path
+
+app = make_app(os.environ.get("AIRGAP_DATA_DIR", str(Path.home() / ".airgap")))
