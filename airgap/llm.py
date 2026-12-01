@@ -11,7 +11,12 @@ retrieved passages. Loopback only; the air-gap guard allows it.
 from __future__ import annotations
 
 import json
+import re
 import urllib.request
+
+from .store import STOPWORDS, tokenize
+
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
 
 
 class Backend:
@@ -25,15 +30,24 @@ class ExtractiveBackend(Backend):
     name = "extractive"
 
     def answer(self, question: str, passages: list[dict]) -> str:
+        """Compose an answer from the matching sentences only, with citations.
+
+        passages arrive pre-filtered for relevance. From each, keep only the
+        sentences that mention the question's own terms - no paragraph dumps.
+        """
         if not passages:
             return ("I could not find anything about that in the documents I have. "
                     "Add the relevant file and ask again.")
-        top = passages[0]["score"]
-        relevant = [p for p in passages if p["score"] >= 0.35 * top][:3]
+        q_terms = {t for t in tokenize(question) if t not in STOPWORDS}
         parts = []
-        for p in relevant:
+        for p in passages[:2]:
+            sentences = _SENTENCE.split(p["text"].strip())
+            matched = [s for s in sentences
+                       if q_terms & {t for t in tokenize(s) if t not in STOPWORDS}]
+            substantive = [s for s in matched if len(tokenize(s)) >= 4]
+            kept = (substantive or matched or sentences)[:3]
             citation = f"[{p['source']}, part {p['part']}]"
-            parts.append(f"{p['text'].strip()} {citation}")
+            parts.append(" ".join(s.strip() for s in kept) + f" {citation}")
         return "\n\n".join(parts)
 
 

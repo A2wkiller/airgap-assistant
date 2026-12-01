@@ -44,8 +44,13 @@ class Assistant:
         """Answer a question. The whole pipeline runs inside the air-gap guard."""
         with AirgapGuard(self.data_dir / "guard.log") as guard:
             passages = self.store.search(question, k=k)
-            answer = self.backend.answer(question, passages)
-        sources = sorted({p["source"] for p in passages})
+            if passages:
+                top = passages[0]["score"]
+                used = [p for p in passages if p["score"] >= 0.35 * top]
+            else:
+                used = []
+            answer = self.backend.answer(question, used)
+        sources = sorted({p["source"] for p in used})
         self._audit("ask", question, answer, sources)
         return {
             "question": question,
